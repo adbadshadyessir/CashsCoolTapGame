@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tap Gradient + Leaderboard + Discord</title>
+<style>
+  html, body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    font-family: "Poppins", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    text-align: center;
+    background: radial-gradient(circle at center, #ff6b6b, #5f27cd);
+    background-size: cover;
+    transition: background 1s ease;
+    user-select: none;
+    cursor: pointer;
+  }
+
+  h1 {
+    font-size: clamp(1.5rem, 5vw, 3rem);
+    text-shadow: 0 0 20px rgba(0,0,0,0.4);
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .counter {
+    font-size: clamp(3rem, 8vw, 5rem);
+    font-weight: 800;
+    margin-top: 20px;
+    text-shadow: 0 0 25px rgba(0,0,0,0.3);
+    transition: transform 0.2s ease;
+  }
+
+  .counter.pop {
+    transform: scale(1.2);
+  }
+
+  #crownBtn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 2rem;
+    cursor: pointer;
+    text-shadow: 0 0 15px gold, 0 0 30px yellow;
+    transition: transform 0.2s ease;
+    z-index: 10;
+  }
+
+  #crownBtn:hover {
+    transform: scale(1.2);
+  }
+
+  #leaderboardContainer {
+    position: absolute;
+    top: 50px;
+    right: 10px;
+    background: rgba(0,0,0,0.7);
+    border-radius: 12px;
+    padding: 10px;
+    width: 220px;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height 0.35s ease, opacity 0.35s ease;
+  }
+
+  #leaderboardContainer.open {
+    max-height: 400px;
+    opacity: 1;
+  }
+
+  #leaderboardContainer h2 {
+    margin: 0 0 10px 0;
+    font-size: 1.1rem;
+  }
+
+  #leaderboardContainer ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  #leaderboardContainer li {
+    padding: 5px 0;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+  }
+
+  /* Discord Icon */
+  #discordBtn {
+    position: absolute;
+    bottom: 15px;
+    right: 15px;
+    width: 50px;
+    height: 50px;
+    background-color: #5865F2;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 15px rgba(88,101,242,0.7);
+    transition: transform 0.2s ease, box-shadow 0.3s ease;
+    z-index: 10;
+  }
+
+  #discordBtn:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 25px rgba(88,101,242,1);
+  }
+
+  #discordBtn img {
+    width: 28px;
+    height: 28px;
+  }
+</style>
+</head>
+<body>
+<h1>Tap Anywhere 👆</h1>
+<div class="counter" id="counter">0</div>
+<p>Taps</p>
+
+<!-- Crown Leaderboard -->
+<div id="crownBtn">👑</div>
+<div id="leaderboardContainer">
+  <h2>Leaderboard</h2>
+  <ul id="leaderboardList"></ul>
+</div>
+
+<!-- Discord Button -->
+<a href="https://discord.gg/uQJEFUJQq8" target="_blank" id="discordBtn" title="Join our Discord!">
+  <img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/discord.svg" alt="Discord">
+</a>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<script>
+  // ✅ Your Firebase setup with your actual database URL
+  const firebaseConfig = {
+    apiKey: "AIzaSyBFLsrI0KINs1YNT3ZRi2hBphAQw2MCWLY",
+    authDomain: "eeeee-ce21f.firebaseapp.com",
+    databaseURL: "https://eeeee-ce21f-default-rtdb.firebaseio.com", // 👈 your realtime database link
+    projectId: "eeeee-ce21f",
+    storageBucket: "eeeee-ce21f.firebasestorage.app",
+    messagingSenderId: "168138422539",
+    appId: "1:168138422539:web:3fbd2a1f58e103173d0a0e",
+    measurementId: "G-9GP797PRFN"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const playerName = prompt("Enter your name:", "Player") || "Player";
+  const playerId = Math.random().toString(36).slice(2, 8);
+  let count = 0;
+
+  const counter = document.getElementById("counter");
+  const crownBtn = document.getElementById("crownBtn");
+  const leaderboardContainer = document.getElementById("leaderboardContainer");
+  const leaderboardList = document.getElementById("leaderboardList");
+
+  function randomColor() {
+    return `hsl(${Math.floor(Math.random() * 360)}, 70%, 60%)`;
+  }
+
+  function tap() {
+    count++;
+    counter.textContent = count;
+    counter.classList.add("pop");
+    setTimeout(() => counter.classList.remove("pop"), 200);
+
+    const c1 = randomColor();
+    const c2 = randomColor();
+    document.body.style.background = `radial-gradient(circle at center, ${c1}, ${c2})`;
+
+    // Save score
+    db.ref("players/" + playerId).set({
+      name: playerName,
+      score: count
+    });
+  }
+
+  document.body.addEventListener("click", tap);
+  document.body.addEventListener("touchstart", e => { e.preventDefault(); tap(); }, { passive: false });
+
+  // Realtime leaderboard
+  db.ref("players").on("value", snapshot => {
+    const data = snapshot.val();
+    leaderboardList.innerHTML = "";
+    if (data) {
+      const sorted = Object.values(data).sort((a, b) => b.score - a.score);
+      sorted.slice(0, 10).forEach(player => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${player.name}</span><span>${player.score}</span>`;
+        leaderboardList.appendChild(li);
+      });
+    }
+  });
+
+  crownBtn.addEventListener("click", () => {
+    leaderboardContainer.classList.toggle("open");
+  });
+</script>
+</body>
+</html>
